@@ -42,7 +42,7 @@
 .row .grow { flex: 1; }
 button { cursor: pointer; font: inherit; }
 .primary { background: #ff6a3d; border-radius: 8px; padding: 6px 12px; font-weight: 600; color: #1f0a00; border: 0; }
-.stop { background: #f2555a; border-radius: 8px; padding: 6px 12px; font-weight: 600; color: #fff; border: 0; }
+.stop { background: #d9363c; border-radius: 8px; padding: 6px 12px; font-weight: 600; color: #fff; border: 0; }
 .ghost { border: 1px solid #3a3245; background: #2a2433; border-radius: 8px; padding: 5px 10px; color: #f1ecf4; }
 .link { text-underline-offset: 2px; text-decoration: underline; background: none; font-size: 12px; color: #a198ad; padding: 0; border: 0; }
 .x { background: none; font-size: 16px; padding: 0 2px; color: #a198ad; border: 0; }

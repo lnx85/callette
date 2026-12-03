@@ -97,6 +97,7 @@ export function acceptRecording(port, bridge) {
           emit({ state: 'running', recording: true, stage: m('eng_stageRecording'), size: bytes, elapsed: (now - t0) / 1000 });
         }
       }).catch((e) => { if (!ended) { ended = true; fail(new Error(m('eng_writeFailed', e.message))).catch(logError); } throw e; });
+      chain.catch(() => {});   // already reported by fail()
     } else if (msg?.type === 'end') finish();
   });
   port.onDisconnect.addListener(() => {

@@ -1,4 +1,4 @@
-# Analisi del codice su SonarCloud (configurazione in sonar-project.properties).
+# Test con copertura e analisi del codice su SonarCloud (configurazione in sonar-project.properties).
 # Richiede il secret SONAR_TOKEN e l'Automatic Analysis disattivata su SonarCloud.
 name: SonarCloud
 
@@ -23,9 +23,19 @@ jobs:
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Test e copertura
+        run: |
+          npm ci --ignore-scripts
+          npm run coverage
 
       - name: Token mancante
         if: env.SONAR_TOKEN == ''
