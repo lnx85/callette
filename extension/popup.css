@@ -71,7 +71,7 @@ select { border: 1px solid var(--border); background: var(--surface-2); border-r
 .rec-text { font-weight: 600; font-size: 13px; flex: 1; }
 .rec-text small { color: var(--muted); font-size: 11.5px; font-weight: 400; margin-top: 2px; display: block; }
 .rec-error { margin-top: 6px; }
-.err { word-break: break-word; color: var(--danger); font-size: 12px; }
+.err { overflow-wrap: anywhere; color: var(--danger); font-size: 12px; }
 
 .job { grid-template-columns: minmax(0, 1fr); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); margin-bottom: 8px; padding: 10px 12px; display: grid; min-width: 0; gap: 6px; }
 .job-top { align-items: baseline; display: flex; min-width: 0; gap: 8px; }
@@ -87,7 +87,7 @@ select { border: 1px solid var(--border); background: var(--surface-2); border-r
 .job-info > span:first-child { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; min-width: 0; }
 .job-info > span:last-child { white-space: nowrap; flex-shrink: 0; }
 .job.error .job-info > span:first-child { white-space: normal; }
-.job-note { word-break: break-word; font-size: 11.5px; }
+.job-note { overflow-wrap: anywhere; font-size: 11.5px; }
 @keyframes pulse { 50% { opacity: .3; } }
 .donate { text-decoration: none; color: var(--accent); justify-self: start; font-size: 12px; }
 .donate:hover { text-decoration: underline; }

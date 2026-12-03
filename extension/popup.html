@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <title>Callette</title>
@@ -13,18 +13,18 @@
   </header>
 
   <section id="settings" class="panel" hidden>
-    <label><span data-i18n="recFormat"></span>
+    <label><span data-i18n="recFormat">Format</span>
       <select id="set-container"><option value="mkv">MKV</option><option value="mp4">MP4</option></select>
     </label>
     <label class="check">
       <input id="set-rec-convert" type="checkbox">
-      <span><span data-i18n="recConvert"></span>
+      <span><span data-i18n="recConvert">Convert on stop</span>
         <small data-i18n="recConvertHelp"></small></span>
     </label>
-    <a id="donate" class="donate" target="_blank" rel="noopener" hidden data-i18n="donate"></a>
+    <a id="donate" class="donate" target="_blank" rel="noopener" hidden data-i18n="donate">Support Callette ♥</a>
     <!-- Appropriate Legal Notices (GPL-3.0 §5d, ADDITIONAL-TERMS.md term 1): keep in modified versions -->
     <div class="credits">
-      <a id="credits" href="https://github.com/lnx85/callette" target="_blank" rel="noopener"></a>
+      <a id="credits" href="https://github.com/lnx85/callette" target="_blank" rel="noopener">Callette by lnx85</a>
       <a href="https://github.com/lorisilbagnino/fluxy" target="_blank" rel="noopener">Based on Fluxy by lorisilbagnino</a>
     </div>
   </section>
@@ -38,7 +38,7 @@
     <div id="rec-error" class="err rec-error" hidden></div>
 
     <div class="section-head">
-      <h2 data-i18n="recordings"></h2>
+      <h2 data-i18n="recordings">Recordings</h2>
       <button id="btn-clear-jobs" class="link" data-i18n="clearFinished" hidden></button>
     </div>
     <div id="jobs"></div>

@@ -39,7 +39,7 @@ jobs:
       CWS_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
       CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
       CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
-      DONATE_URL: ${{ vars.DONATE_URL || 'https://ko-fi.com/lnx85' }}
+      DONATE_URL: ${{ vars.DONATE_URL || 'https://buymeacoffee.com/lnx85' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -72,7 +72,7 @@ jobs:
       - name: Firma l'estensione Firefox (non in elenco)
         if: steps.exists.outputs.exists == 'false' && env.AMO_JWT_ISSUER != ''
         run: |
-          npx --yes web-ext@8 sign --channel=unlisted --source-dir dist/firefox --artifacts-dir dist/signed \
+          npx --yes --ignore-scripts web-ext@8 sign --channel=unlisted --source-dir dist/firefox --artifacts-dir dist/signed \
             --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
           mv dist/signed/*.xpi "dist/callette-${{ steps.version.outputs.version }}-firefox.xpi"
 
@@ -96,7 +96,7 @@ jobs:
       - name: Invia la versione a addons.mozilla.org
         if: steps.exists.outputs.exists == 'false' && env.AMO_JWT_ISSUER != '' && env.AMO_PUBLISH != 'false'
         run: |
-          npx --yes web-ext@8 sign --channel=listed --source-dir dist/firefox-store --artifacts-dir dist/amo \
+          npx --yes --ignore-scripts web-ext@8 sign --channel=listed --source-dir dist/firefox-store --artifacts-dir dist/amo \
             --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --approval-timeout 0
           echo "::notice::Versione ${{ steps.version.outputs.version }} inviata ad AMO: va online dopo la revisione."
 

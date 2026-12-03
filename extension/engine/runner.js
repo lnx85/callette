@@ -10,6 +10,7 @@ import { m } from './i18n.js';
 
 const JOB_PREFIX = 'callette-job-';
 const REC_PORT = 'callette-rec:';
+const logError = (e) => console.error('[callette]', e);
 const jobs = new Map();   // jobId -> {ctrl, dir, urls: [], port}
 
 async function opfsRoot() { return navigator.storage.getDirectory(); }
@@ -41,14 +42,14 @@ function fromB64(s) {
   if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s);
   const bin = atob(s);
   const u = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.codePointAt(i);
   return u;
 }
 
 /** Container of a MediaRecorder file: WebM or (Chromium, H.264) fragmented MP4. */
 async function sniffExt(file) {
   const b = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  return String.fromCharCode(...b.subarray(4, 8)) === 'ftyp' ? 'mp4' : 'webm';
+  return String.fromCodePoint(...b.subarray(4, 8)) === 'ftyp' ? 'mp4' : 'webm';
 }
 
 /**
@@ -95,7 +96,7 @@ export function acceptRecording(port, bridge) {
           lastEmit = now;
           emit({ state: 'running', recording: true, stage: m('eng_stageRecording'), size: bytes, elapsed: (now - t0) / 1000 });
         }
-      }).catch((e) => { if (!ended) { ended = true; fail(new Error(m('eng_writeFailed', e.message))); } throw e; });
+      }).catch((e) => { if (!ended) { ended = true; fail(new Error(m('eng_writeFailed', e.message))).catch(logError); } throw e; });
     } else if (msg?.type === 'end') finish();
   });
   port.onDisconnect.addListener(() => {
@@ -109,7 +110,7 @@ export function acceptRecording(port, bridge) {
       await writable?.abort?.().catch(() => {});
       emit({ state: 'cancelled', stage: m('eng_cancelled'), recording: false });
       await cleanupJob(jobId);
-    });
+    }).catch(logError);
   });
 
   function finish() {
@@ -146,6 +147,6 @@ export function acceptRecording(port, bridge) {
         state: 'saving', progress: 0.99, stage: m('eng_stageChooseDest'), size: file.size, container: ext, note,
         files: [{ url, ext, size: file.size, main: true }],
       });
-    }).catch((e) => fail(e));
+    }).catch((e) => fail(e)).catch(logError);
   }
 }

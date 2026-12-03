@@ -1,5 +1,11 @@
 # Callette
 
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=lnx85_callette&metric=reliability_rating)](https://sonarcloud.io/dashboard?id=lnx85_callette) [![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=lnx85_callette&metric=security_rating)](https://sonarcloud.io/dashboard?id=lnx85_callette) [![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=lnx85_callette&metric=sqale_rating)](https://sonarcloud.io/dashboard?id=lnx85_callette) [![Lines of Code](https://sonarcloud.io/api/project_badges/measure?project=lnx85_callette&metric=ncloc)](https://sonarcloud.io/dashboard?id=lnx85_callette) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=lnx85_callette&metric=coverage)](https://sonarcloud.io/dashboard?id=lnx85_callette)
+
+Segnala pure eventuali [problemi](https://github.com/lnx85/callette/issues) e proponi liberamente delle [pull request](https://github.com/lnx85/callette/pulls).
+
+[![BuyMeCoffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://www.buymeacoffee.com/lnx85)
+
 > Premi REC su qualsiasi video.
 
 *[English](README.md)*
@@ -97,4 +103,4 @@ mantiene il registratore video e toglie il download degli stream HLS/DASH. Media
 ## Sostieni il progetto
 
 Callette è gratuito. Se ti è utile puoi sostenerlo con una donazione spontanea:
-[**ko-fi.com/lnx85**](https://ko-fi.com/lnx85) ☕
+[**buymeacoffee.com/lnx85**](https://buymeacoffee.com/lnx85) ☕

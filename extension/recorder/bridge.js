@@ -15,14 +15,16 @@
   let allowed = 0;      // videos the user picked in this frame: one recording each
   const recs = new Map();   // rid -> {jobId, port, ended}
 
-  const toPage = (msg) => window.postMessage({ [TAG]: 'in', ...msg }, '*');
+  // opaque origins (sandboxed frames, file:) serialise to 'null', which is not a valid target
+  const ORIGIN = window.origin === 'null' ? '*' : window.origin;
+  const toPage = (msg) => window.postMessage({ [TAG]: 'in', ...msg }, ORIGIN);
 
   // Port messages are JSON on Chromium: chunks travel as base64.
   function toB64(buf) {
     const u = new Uint8Array(buf);
     if (u.toBase64) return u.toBase64();
     let s = '';
-    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCodePoint.apply(null, u.subarray(i, i + 0x8000));
     return btoa(s);
   }
 
@@ -53,7 +55,7 @@
   }
 
   window.addEventListener('message', (e) => {
-    if (e.source !== window || e.data?.[TAG] !== 'out') return;
+    if (e.source !== window || (ORIGIN !== '*' && e.origin !== ORIGIN) || e.data?.[TAG] !== 'out') return;
     const m = e.data;
     const rec = recs.get(m.rid);
     switch (m.type) {
@@ -67,7 +69,7 @@
         armed = false;
         chrome.runtime.sendMessage({ type: 'recPickDone' }).catch(() => {});
         break;
-      case 'start': start(m); break;
+      case 'start': start(m).catch((err) => toPage({ type: 'failed', rid: m.rid, error: err.message })); break;
       case 'chunk': if (rec && !rec.ended && m.buf) rec.port.postMessage({ type: 'chunk', data: toB64(m.buf) }); break;
       case 'stop':
         if (rec && !rec.ended) { rec.ended = true; rec.port.postMessage({ type: 'end' }); }

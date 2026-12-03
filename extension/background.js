@@ -13,7 +13,8 @@ import { ENGINE_KEYS, PAGE_KEYS } from './engine/i18n-keys.js';
 // Firefox exposes `browser` and has no offscreen documents.
 const IS_FIREFOX = typeof browser !== 'undefined' && !!browser.runtime?.getBrowserInfo;
 const REC_PORT = 'callette-rec:';
-const ACTIVE_STATES = ['running', 'saving', 'unsaved'];
+const ACTIVE_STATES = new Set(['running', 'saving', 'unsaved']);
+const logError = (e) => console.error('[callette]', e);
 
 // ----------------------------------------------------------------- jobs ---
 let jobsLock = Promise.resolve();
@@ -45,7 +46,7 @@ function updateJob(jobId, msg) {
 function failActiveJobs(err) {
   return mutateJobs((jobs) => {
     for (const j of Object.values(jobs)) {
-      if (ACTIVE_STATES.includes(j.state)) Object.assign(j, { state: 'error', recording: false, error: err, stage: m('stageError'), finishedAt: Date.now() });
+      if (ACTIVE_STATES.has(j.state)) Object.assign(j, { state: 'error', recording: false, error: err, stage: m('stageError'), finishedAt: Date.now() });
     }
   });
 }
@@ -55,7 +56,7 @@ async function getSettings() {
 }
 
 // Firefox: a new event page means the previous one (and its recordings) is gone.
-if (IS_FIREFOX) failActiveJobs(m('errSuspended'));
+if (IS_FIREFOX) failActiveJobs(m('errSuspended')).catch(logError);
 
 // --------------------------------------------------------------- engine ---
 // Chromium: offscreen document (the worker may be stopped mid-recording).
@@ -70,7 +71,7 @@ function localEngine() {
   return {
     ready: load,
     // listeners must be attached synchronously, or the first port messages are lost
-    accept: (port) => { keepAlive(); if (mod) mod.acceptRecording(port, bridge); else load().then((r) => r.acceptRecording(port, bridge)); },
+    accept: (port) => { keepAlive(); if (mod) mod.acceptRecording(port, bridge); else load().then((r) => r.acceptRecording(port, bridge)).catch(logError); },
     cancel: async (jobId) => (await load()).cancelJob(jobId),
     cleanup: async (jobId) => (await load()).cleanupJob(jobId),
   };
@@ -90,8 +91,12 @@ function offscreenEngine() {
   const send = async (type, extra) => {
     await ensure();
     for (let i = 0; ; i++) {
-      try { return await chrome.runtime.sendMessage({ target: 'offscreen', type, ...extra }); }
-      catch (e) { if (i > 10) throw e; await new Promise((r) => setTimeout(r, 100)); }
+      try {
+        return await chrome.runtime.sendMessage({ target: 'offscreen', type, ...extra });
+      } catch (e) {
+        if (i > 10) throw e;
+        await new Promise((r) => setTimeout(r, 100));
+      }
     }
   };
   return {
@@ -108,7 +113,7 @@ function keepAlive() {
   if (!IS_FIREFOX || keepAliveTimer) return;
   keepAliveTimer = setInterval(async () => {
     const jobs = await getJobs();
-    if (!Object.values(jobs).some((j) => ACTIVE_STATES.includes(j.state))) {
+    if (!Object.values(jobs).some((j) => ACTIVE_STATES.has(j.state))) {
       clearInterval(keepAliveTimer);
       keepAliveTimer = null;
     }
@@ -130,11 +135,19 @@ async function onEngineEvent(jobId, fields) {
 
 async function saveFailed(jobId, e) {
   await updateJob(jobId, { state: 'error', stage: m('stageError'), error: m('errSaveFailed', e.message) });
-  engine.cleanup(jobId);
+  engine.cleanup(jobId).catch(logError);
 }
 
 // ----------------------------------------------------------------- save ---
-const safeName = (n) => (n || 'recording').replace(/[\x00-\x1f/\\:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '').slice(0, 180) || 'recording';
+// File name without characters and leading/trailing dots the file system may refuse.
+function safeName(n) {
+  const s = (n || 'recording').replace(/[\x00-\x1f/\\:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  let from = 0;
+  let to = s.length;
+  while (s[from] === '.') from++;
+  while (to > from && s[to - 1] === '.') to--;
+  return s.slice(from, to).slice(0, 180) || 'recording';
+}
 
 async function downloadFilename(id) {
   for (let i = 0; i < 50; i++) {
@@ -148,7 +161,7 @@ async function downloadFilename(id) {
 /** Hands the finished recording to the download manager: the user picks the destination ("Save as"). */
 async function saveFile(jobId, files) {
   const j = (await getJobs())[jobId];
-  if (!j || j.state !== 'saving') return;
+  if (j?.state !== 'saving') return;
   // kept so the user can retry if they dismiss the dialog
   await mutateJobs((jobs) => { if (jobs[jobId]) jobs[jobId].files = files; });
   const main = files.find((f) => f.main);
@@ -162,7 +175,7 @@ async function saveFile(jobId, files) {
   await mutateJobs((jobs) => { if (jobs[jobId]) jobs[jobId].downloadId = id; });
   // The download may have finished before its id was recorded.
   const [item] = await chrome.downloads.search({ id });
-  if (item && item.state !== 'in_progress') onDownloadChanged({ id, state: { current: item.state }, error: item.error && { current: item.error } });
+  if (item && item.state !== 'in_progress') await onDownloadChanged({ id, state: { current: item.state }, error: item.error && { current: item.error } });
 }
 
 function markUnsaved(jobId) {
@@ -185,12 +198,12 @@ async function onDownloadChanged(delta) {
       const x = jobs[j.id];
       if (x?.state === 'saving') Object.assign(x, { state: 'done', progress: 1, stage: m('stageSaved'), output, finishedAt: Date.now() });
     });
-    engine.cleanup(j.id);
+    engine.cleanup(j.id).catch(logError);
   } else if (delta.error?.current === 'USER_CANCELED') {
     await markUnsaved(j.id);   // "Save as" dismissed or download cancelled: the recording is kept
   } else {
     await updateJob(j.id, { state: 'error', stage: m('stageError'), error: m('errSaveFailedCode', delta.error?.current || m('interrupted')) });
-    engine.cleanup(j.id);
+    engine.cleanup(j.id).catch(logError);
   }
 }
 chrome.downloads.onChanged.addListener(onDownloadChanged);
@@ -232,7 +245,8 @@ async function recStart({ title, describe }, sender) {
   const tabId = sender.tab?.id;
   if (tabId == null) throw new Error(m('errUnknownTab'));
   const settings = await getSettings();
-  const target = settings.recConvert ? (settings.container === 'mp4' ? 'mp4' : 'mkv') : 'webm';
+  const converted = settings.container === 'mp4' ? 'mp4' : 'mkv';
+  const target = settings.recConvert ? converted : 'webm';
   await engine.ready();
   const jobId = crypto.randomUUID().slice(0, 12);
   await mutateJobs((jobs) => {
@@ -266,7 +280,7 @@ async function cancelJob(jobId) {
   if (j.state === 'saving' || j.state === 'unsaved') {
     await updateJob(jobId, { state: 'cancelled', stage: m('stageCancelled') });
     if (j.downloadId != null) await chrome.downloads.cancel(j.downloadId).catch(() => {});
-    engine.cleanup(jobId);
+    engine.cleanup(jobId).catch(logError);
   } else await engine.cancel(jobId);
 }
 
@@ -284,12 +298,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       }
       case 'removeJob': {
         const j = (await getJobs())[msg.jobId];
-        if (j?.state === 'unsaved') engine.cleanup(msg.jobId);
+        if (j?.state === 'unsaved') engine.cleanup(msg.jobId).catch(logError);
         await mutateJobs((jobs) => { delete jobs[msg.jobId]; });
         return {};
       }
       case 'clearFinished':
-        await mutateJobs((jobs) => { for (const [k, j] of Object.entries(jobs)) if (!ACTIVE_STATES.includes(j.state)) delete jobs[k]; });
+        await mutateJobs((jobs) => { for (const [k, j] of Object.entries(jobs)) if (!ACTIVE_STATES.has(j.state)) delete jobs[k]; });
         return {};
       case 'recPick': return await recPick(msg.tabId);
       case 'recPickDone': if (sender.tab) chrome.tabs.sendMessage(sender.tab.id, { callette: 'pickEnd' }).catch(() => {}); return {};

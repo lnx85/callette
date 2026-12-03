@@ -1,5 +1,11 @@
 # Callette
 
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=lnx85_callette&metric=reliability_rating)](https://sonarcloud.io/dashboard?id=lnx85_callette) [![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=lnx85_callette&metric=security_rating)](https://sonarcloud.io/dashboard?id=lnx85_callette) [![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=lnx85_callette&metric=sqale_rating)](https://sonarcloud.io/dashboard?id=lnx85_callette) [![Lines of Code](https://sonarcloud.io/api/project_badges/measure?project=lnx85_callette&metric=ncloc)](https://sonarcloud.io/dashboard?id=lnx85_callette) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=lnx85_callette&metric=coverage)](https://sonarcloud.io/dashboard?id=lnx85_callette)
+
+Please report any [issues](https://github.com/lnx85/callette/issues) and feel free to raise [pull requests](https://github.com/lnx85/callette/pulls).
+
+[![BuyMeCoffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://www.buymeacoffee.com/lnx85)
+
 > Press REC on any video.
 
 *[Italiano](README.it.md)*
@@ -83,7 +89,7 @@ own UI and falls back to English. To add a language: add a column to the table a
 ## Build
 
 ```bash
-./build.py                              # DONATE_URL= ./build.py  builds without the Ko-fi link
+./build.py                              # DONATE_URL= ./build.py  builds without the Buy Me a Coffee link
 ```
 
 | Target | Unpacked | Archive |
@@ -108,7 +114,7 @@ On every push to `main`, `.github/workflows/release.yml` reads `version` from `e
 - Firefox only installs Mozilla-signed packages permanently: with the repository secrets `AMO_JWT_ISSUER` and
   `AMO_JWT_SECRET` (addons.mozilla.org API keys) the workflow signs the `.xpi` as an *unlisted* add-on.
 - Chromium doesn't install `.crx` files from outside the Web Store: load the zip in developer mode.
-- The repository variable `DONATE_URL` overrides the Ko-fi link used by the release builds.
+- The repository variable `DONATE_URL` overrides the Buy Me a Coffee link used by the release builds.
 
 ### Automatic store submissions
 
@@ -168,4 +174,4 @@ license, MPL-2.0. Contributions sent as pull requests are accepted under the sam
 ## Support
 
 Callette is free. If it's useful to you, you can support it with a spontaneous donation:
-[**ko-fi.com/lnx85**](https://ko-fi.com/lnx85) ☕ (also linked in the settings panel and on the store pages).
+[**buymeacoffee.com/lnx85**](https://buymeacoffee.com/lnx85) ☕ (also linked in the settings panel and on the store pages).

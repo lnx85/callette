@@ -8,7 +8,7 @@ import { DONATE_URL } from './build-flags.js';
 const $ = (sel, root = document) => root.querySelector(sel);
 const send = (msg) => chrome.runtime.sendMessage(msg);
 const t = (key, ...subs) => chrome.i18n.getMessage(key, subs.map(String)) || key;
-const ACTIVE_STATES = ['running', 'saving', 'unsaved'];
+const ACTIVE_STATES = new Set(['running', 'saving', 'unsaved']);
 
 let tabId = null;
 let settings = { ...DEFAULT_SETTINGS };
@@ -37,47 +37,74 @@ function fmtClock(sec) {
 // Builds a DOM node: el('div', {class, onclick, ...}, ...children)
 function el(tag, attrs = {}, ...children) {
   const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v == null || v === false) continue;
-    if (k === 'class') e.className = v;
-    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-    else if (k in e && typeof v !== 'string') e[k] = v;
-    else e.setAttribute(k, v === true ? '' : v);
-  }
+  for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) setAttr(e, k, v);
   for (const c of children.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : String(c));
   return e;
 }
 
+// Sets one attribute, property or listener of a node built by el().
+function setAttr(e, k, v) {
+  if (k === 'class') e.className = v;
+  else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+  else if (k in e && typeof v !== 'string') e[k] = v;
+  else e.setAttribute(k, v === true ? '' : v);
+}
+
 // ---------------------------------------------------------------- render ---
+// Work in progress: recording, converting or saving.
+function isActive(j) { return j.state === 'running' || j.state === 'saving'; }
+
+// Still receiving the video.
+function isRecording(j) { return j.state === 'running' && j.recording; }
+
+// Action buttons available in the job's state.
+function jobButtons(j) {
+  const link = (key, type, cls = 'link') => el('button', { class: cls, onclick: () => send({ type, jobId: j.id }) }, t(key));
+  const buttons = [];
+  if (isRecording(j)) buttons.push(link('stopAndSave', 'recStop', 'link stop-rec'));
+  if (isActive(j)) buttons.push(link('cancel', 'cancel'));
+  if (j.state === 'unsaved') buttons.push(link('saveAs', 'recSave'));
+  if (j.state === 'done') buttons.push(link('showFile', 'reveal'));
+  if (!isActive(j)) buttons.push(link(j.state === 'unsaved' ? 'discard' : 'remove', 'removeJob'));
+  return buttons;
+}
+
+// Size while recording (and when finished), percentage while converting.
+function jobProgress(j, pct) {
+  if (isRecording(j)) return fmtSize(j.size);
+  if (isActive(j)) return `${pct}%`;
+  return j.size ? fmtSize(j.size) : '';
+}
+
+// Error, or current stage with the description of the source.
+function jobStatus(j) {
+  if (j.state === 'error') return el('span', { class: 'err' }, j.error || t('stageError'));
+  const stage = isRecording(j) ? t('recClock', fmtClock(j.elapsed)) : j.stage || '';
+  return j.describe ? `${stage} — ${j.describe}` : stage;
+}
+
+// Card of one recording.
+function renderJob(j) {
+  const pct = Math.round((j.progress || 0) * 100);
+  const recording = isRecording(j);
+  return el('div', { class: `job ${j.state}${recording ? ' recording' : ''}` },
+    el('div', { class: 'job-top' },
+      el('span', { class: 'job-name', title: j.output || '' }, `${j.filename}.${j.container}`),
+      ...jobButtons(j)),
+    el('div', { class: 'bar' }, el('i', { style: `width:${j.state === 'done' || recording ? 100 : pct}%` })),
+    el('div', { class: 'job-info' },
+      el('span', {}, jobStatus(j)),
+      el('span', {}, jobProgress(j, pct))),
+    j.note ? el('div', { class: 'muted job-note' }, j.note) : null,
+  );
+}
+
+// Rebuilds the list of recordings, newest first.
 function renderJobs(jobs) {
   const list = Object.values(jobs || {}).sort((a, b) => b.startedAt - a.startedAt);
   $('#empty').hidden = list.length > 0;
-  $('#btn-clear-jobs').hidden = !list.some((j) => !ACTIVE_STATES.includes(j.state));
-  $('#jobs').replaceChildren(...list.map((j) => {
-    const pct = Math.round((j.progress || 0) * 100);
-    const active = j.state === 'running' || j.state === 'saving';
-    // while recording: elapsed time and size instead of a percentage
-    const recording = j.state === 'running' && j.recording;
-    const right = recording ? fmtSize(j.size) : active ? `${pct}%` : j.size ? fmtSize(j.size) : '';
-    const link = (key, type, cls = 'link') => el('button', { class: cls, onclick: () => send({ type, jobId: j.id }) }, t(key));
-    const buttons = [];
-    if (recording) buttons.push(link('stopAndSave', 'recStop', 'link stop-rec'));
-    if (active) buttons.push(link('cancel', 'cancel'));
-    if (j.state === 'unsaved') buttons.push(link('saveAs', 'recSave'));
-    if (j.state === 'done') buttons.push(link('showFile', 'reveal'));
-    if (!active) buttons.push(link(j.state === 'unsaved' ? 'discard' : 'remove', 'removeJob'));
-    const stage = recording ? t('recClock', fmtClock(j.elapsed)) : j.stage || '';
-    return el('div', { class: `job ${j.state}${recording ? ' recording' : ''}` },
-      el('div', { class: 'job-top' },
-        el('span', { class: 'job-name', title: j.output || '' }, `${j.filename}.${j.container}`),
-        ...buttons),
-      el('div', { class: 'bar' }, el('i', { style: `width:${j.state === 'done' || recording ? 100 : pct}%` })),
-      el('div', { class: 'job-info' },
-        el('span', {}, j.state === 'error' ? el('span', { class: 'err' }, j.error || t('stageError')) : `${stage}${j.describe ? ' — ' + j.describe : ''}`),
-        el('span', {}, right)),
-      j.note ? el('div', { class: 'muted job-note' }, j.note) : null,
-    );
-  }));
+  $('#btn-clear-jobs').hidden = !list.some((j) => !ACTIVE_STATES.has(j.state));
+  $('#jobs').replaceChildren(...list.map(renderJob));
 }
 
 // -------------------------------------------------------------- settings ---
@@ -99,7 +126,7 @@ function bindSettings() {
 async function init() {
   localise();
   // ?tab=<id> lets the popup be opened as a normal page for debugging
-  const forced = parseInt(new URLSearchParams(location.search).get('tab'), 10);
+  const forced = Number.parseInt(new URLSearchParams(location.search).get('tab'), 10);
   const [tab] = Number.isInteger(forced)
     ? [await chrome.tabs.get(forced)]
     : await chrome.tabs.query({ active: true, currentWindow: true });
@@ -130,4 +157,4 @@ async function init() {
   $('#btn-clear-jobs').addEventListener('click', () => send({ type: 'clearFinished' }));
 }
 
-init();
+await init();

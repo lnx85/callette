@@ -35,7 +35,7 @@
 .head { align-items: center; display: flex; gap: 8px; }
 .title { font-weight: 600; flex: 1; }
 .muted { font-size: 12px; color: #a198ad; }
-.err { word-break: break-word; font-size: 12px; color: #f2555a; }
+.err { overflow-wrap: anywhere; font-size: 12px; color: #f2555a; }
 .check { align-items: flex-start; font-size: 12px; cursor: pointer; display: flex; gap: 8px; }
 .check input { accent-color: #ff6a3d; margin: 2px 0 0; }
 .row { align-items: center; display: flex; gap: 8px; }
@@ -64,20 +64,24 @@ button { cursor: pointer; font: inherit; }
   let ridSeq = 0;
   const recs = new Map();  // rid -> recording
 
-  const post = (msg, transfer = []) => window.postMessage({ [TAG]: 'out', ...msg }, '*', transfer);
+  // opaque origins (sandboxed frames, file:) serialise to 'null', which is not a valid target
+  const ORIGIN = window.origin === 'null' ? '*' : window.origin;
+  const post = (msg, transfer = []) => window.postMessage({ [TAG]: 'out', ...msg }, ORIGIN, transfer);
 
   // Builds a DOM node: h('div', {class, onclick, ...}, ...children)
   function h(tag, attrs = {}, ...children) {
     const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      if (v == null || v === false) continue;
-      if (k === 'class') e.className = v;
-      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-      else if (k in e) e[k] = v;
-      else e.setAttribute(k, v === true ? '' : v);
-    }
+    for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) setAttr(e, k, v);
     for (const c of children.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : String(c));
     return e;
+  }
+
+  // Sets one attribute, property or listener of a node built by h().
+  function setAttr(e, k, v) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k in e) e[k] = v;
+    else e.setAttribute(k, v === true ? '' : v);
   }
 
   // Creates the overlay host (closed shadow root) on first use.
@@ -151,6 +155,19 @@ button { cursor: pointer; font: inherit; }
   const startLoop = () => { if (!raf) raf = requestAnimationFrame(loop); };
 
   // ------------------------------------------------------------ picking ---
+  const LABELS = { stream: 'p_labelStream', capture: 'p_labelCapture' };
+
+  // Highlight of a video in the page; only recordable ones can be clicked.
+  function pickBox(v, kind) {
+    const box = h('div', {
+      class: kind ? 'box' : 'box off',
+      title: kind ? '' : t('p_offTitle'),
+      onclick: (e) => { e.preventDefault(); e.stopPropagation(); if (kind) choose(v); },
+    }, h('span', { class: 'label' }, t(LABELS[kind] || 'p_labelOff')));
+    box.dataset.kind = String(kind);
+    return box;
+  }
+
   function scan() {
     const seen = new Set();
     for (const v of allMedia('video')) {
@@ -159,14 +176,9 @@ button { cursor: pointer; font: inherit; }
       seen.add(v);
       const kind = sourceKind(v);
       let box = picking.boxes.get(v);
-      if (box && box.dataset.kind === String(kind)) continue;
+      if (box?.dataset.kind === String(kind)) continue;
       box?.remove();
-      box = h('div', {
-        class: kind ? 'box' : 'box off',
-        title: kind ? '' : t('p_offTitle'),
-        onclick: (e) => { e.preventDefault(); e.stopPropagation(); if (kind) choose(v); },
-      }, h('span', { class: 'label' }, t(kind === 'stream' ? 'p_labelStream' : kind ? 'p_labelCapture' : 'p_labelOff')));
-      box.dataset.kind = String(kind);
+      box = pickBox(v, kind);
       ui.layer.append(box);
       picking.boxes.set(v, box);
     }
@@ -222,16 +234,19 @@ button { cursor: pointer; font: inherit; }
     return allMedia('audio, video').filter((m) => m !== video && m.srcObject instanceof MediaStream && m.srcObject.getAudioTracks().some(live));
   }
 
+  // Live audio tracks to record: the video's own and, on request, the page's other elements'.
+  function audioTracks(src, others) {
+    const tracks = new Map();
+    for (const s of [src, ...others.map((e) => e.srcObject)]) {
+      for (const track of s.getAudioTracks()) if (live(track) && !tracks.has(track.id)) tracks.set(track.id, track);
+    }
+    return [...tracks.values()];
+  }
+
   function buildStream(video, withOthers) {
     const src = video.srcObject instanceof MediaStream ? video.srcObject : video.captureStream();
     const vt = src.getVideoTracks().find(live) || null;
-    const audio = src.getAudioTracks().filter(live);
-    if (withOthers) {
-      const seen = new Set(audio.map((t) => t.id));
-      for (const m of otherAudio(video)) {
-        for (const t of m.srcObject.getAudioTracks()) if (live(t) && !seen.has(t.id)) { seen.add(t.id); audio.push(t); }
-      }
-    }
+    const audio = audioTracks(src, withOthers ? otherAudio(video) : []);
     // MediaRecorder records a single audio track: several are mixed down.
     let ctx = null;
     let at = audio[0] || null;
@@ -248,13 +263,17 @@ button { cursor: pointer; font: inherit; }
 
   function pickMime(stream, target) {
     const video = stream.getVideoTracks().length;
-    const list = target === 'mp4'
-      ? [...(video ? MIMES_VIDEO_MP4 : MIMES_AUDIO_MP4), ...(video ? MIMES_VIDEO : MIMES_AUDIO)]
-      : video ? MIMES_VIDEO : MIMES_AUDIO;
+    const webm = video ? MIMES_VIDEO : MIMES_AUDIO;
+    const mp4 = video ? MIMES_VIDEO_MP4 : MIMES_AUDIO_MP4;
+    const list = target === 'mp4' ? [...mp4, ...webm] : webm;
     return list.find((m) => MediaRecorder.isTypeSupported(m)) || '';
   }
 
-  const bitrate = (v) => (v.videoHeight >= 1000 ? 8e6 : v.videoHeight >= 700 ? 5e6 : 2.5e6);
+  // Video bitrate by resolution.
+  function bitrate(v) {
+    if (v.videoHeight >= 1000) return 8e6;
+    return v.videoHeight >= 700 ? 5e6 : 2.5e6;
+  }
 
   const fmtClock = (sec) => {
     sec = Math.floor(sec);
@@ -267,7 +286,7 @@ button { cursor: pointer; font: inherit; }
   function fileTitle() {
     let name = '';
     try { name = window.top.document.title; } catch { name = document.title; }
-    name = (name || location.hostname || S.p_untitled || 'recording').replace(/\s+[-|–·]\s+[^-|–·]{2,40}$/, '').trim();
+    name = (name || location.hostname || S.p_untitled || 'recording').replace(/\s+/g, ' ').replace(/ [-|–·] [^-|–·]{2,40}$/, '').trim();
     const d = new Date();
     const p = (n) => String(n).padStart(2, '0');
     return `${name} ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`;
@@ -283,7 +302,7 @@ button { cursor: pointer; font: inherit; }
     };
     const src = video.srcObject instanceof MediaStream ? video.srcObject : null;
     rec.others = otherAudio(video).length;
-    rec.withOthers = rec.others > 0 && !(src && src.getAudioTracks().some(live));
+    rec.withOthers = rec.others > 0 && !src?.getAudioTracks().some(live);
     recs.set(rec.rid, rec);
     ui.layer.append(rec.ring);
     ui.stack.append(rec.panel);
@@ -299,47 +318,58 @@ button { cursor: pointer; font: inherit; }
     maybeDisposeUI();
   }
 
-  function render(rec) {
+  // Panel content before recording: what will be recorded and the start button.
+  function readyBody(rec) {
     const v = rec.video;
-    const close = h('button', { class: 'x', title: t('p_close'), onclick: () => closePanel(rec) }, '×');
-    const head = h('div', { class: 'head' }, h('span', { class: 'title' }, 'Callette'));
-    const body = [];
-    rec.ring.classList.toggle('rec', rec.state === 'rec');
-
-    if (rec.state === 'ready' || rec.state === 'starting') {
-      if (rec.state === 'ready') head.append(close);
-      const src = v.srcObject instanceof MediaStream ? v.srcObject : null;
-      const hasAudio = src ? src.getAudioTracks().some(live) : true;
-      body.push(h('div', { class: 'muted' }, [
-        v.videoWidth ? `${t('p_video')} ${v.videoWidth}×${v.videoHeight}` : t('p_video'),
-        src ? t(hasAudio ? 'p_withAudio' : 'p_noAudio') : t('p_capture'),
-      ].join(' · ')));
-      if (rec.others) {
-        body.push(h('label', { class: 'check' },
-          h('input', { type: 'checkbox', checked: rec.withOthers, onchange: (e) => { rec.withOthers = e.target.checked; } }),
-          h('span', {}, t('p_otherAudio', rec.others))));
-      }
-      body.push(h('div', { class: 'row' },
-        h('span', { class: 'grow muted' }, t('p_saveHint')),
-        h('button', { class: 'primary', disabled: rec.state === 'starting', onclick: () => start(rec) }, t(rec.state === 'starting' ? 'p_starting' : 'p_record'))));
-    } else if (rec.state === 'rec') {
-      body.push(h('div', { class: 'row' },
-        h('span', { class: 'dot' }),
-        h('span', { class: 'clock' }, fmtClock((performance.now() - rec.t0) / 1000)),
-        h('span', { class: 'grow muted' }, fmtSize(rec.bytes)),
-        h('button', { class: 'link', onclick: () => discard(rec) }, t('p_discard')),
-        h('button', { class: 'stop', onclick: () => stop(rec) }, t('p_stop'))));
-    } else {
-      head.append(close);
-      const text = {
-        stopping: t('p_stopping'),
-        stopped: t('p_stopped'),
-        aborted: t('p_aborted'),
-        error: rec.error || t('p_error'),
-      }[rec.state];
-      body.push(h('div', { class: rec.state === 'error' ? 'err' : 'muted' }, text));
+    const starting = rec.state === 'starting';
+    const src = v.srcObject instanceof MediaStream ? v.srcObject : null;
+    const audioKey = src?.getAudioTracks().some(live) ? 'p_withAudio' : 'p_noAudio';
+    const body = [h('div', { class: 'muted' }, [
+      v.videoWidth ? `${t('p_video')} ${v.videoWidth}×${v.videoHeight}` : t('p_video'),
+      t(src ? audioKey : 'p_capture'),
+    ].join(' · '))];
+    if (rec.others) {
+      body.push(h('label', { class: 'check' },
+        h('input', { type: 'checkbox', checked: rec.withOthers, onchange: (e) => { rec.withOthers = e.target.checked; } }),
+        h('span', {}, t('p_otherAudio', rec.others))));
     }
-    rec.panel.replaceChildren(head, ...body);
+    body.push(h('div', { class: 'row' },
+      h('span', { class: 'grow muted' }, t('p_saveHint')),
+      h('button', { class: 'primary', disabled: starting, onclick: () => start(rec) }, t(starting ? 'p_starting' : 'p_record'))));
+    return body;
+  }
+
+  // Panel content while recording: clock, size, discard and stop.
+  function recordingBody(rec) {
+    return [h('div', { class: 'row' },
+      h('span', { class: 'dot' }),
+      h('span', { class: 'clock' }, fmtClock((performance.now() - rec.t0) / 1000)),
+      h('span', { class: 'grow muted' }, fmtSize(rec.bytes)),
+      h('button', { class: 'link', onclick: () => discard(rec) }, t('p_discard')),
+      h('button', { class: 'stop', onclick: () => stop(rec) }, t('p_stop')))];
+  }
+
+  // Panel content once the recording is over.
+  function endedBody(rec) {
+    const text = {
+      stopping: t('p_stopping'),
+      stopped: t('p_stopped'),
+      aborted: t('p_aborted'),
+      error: rec.error || t('p_error'),
+    }[rec.state];
+    return [h('div', { class: rec.state === 'error' ? 'err' : 'muted' }, text)];
+  }
+
+  const BODIES = { ready: readyBody, starting: readyBody, rec: recordingBody };
+
+  // Redraws the panel for the current state.
+  function render(rec) {
+    const head = h('div', { class: 'head' }, h('span', { class: 'title' }, 'Callette'));
+    if (rec.state !== 'starting' && rec.state !== 'rec') {
+      head.append(h('button', { class: 'x', title: t('p_close'), onclick: () => closePanel(rec) }, '×'));
+    }
+    rec.ring.classList.toggle('rec', rec.state === 'rec');
+    rec.panel.replaceChildren(head, ...(BODIES[rec.state] || endedBody)(rec));
   }
 
   function setState(rec, state, extra = {}) {
@@ -405,7 +435,7 @@ button { cursor: pointer; font: inherit; }
 
   // ------------------------------------------------------------ bridge ----
   window.addEventListener('message', (e) => {
-    if (e.source !== window || e.data?.[TAG] !== 'in') return;
+    if (e.source !== window || (ORIGIN !== '*' && e.origin !== ORIGIN) || e.data?.[TAG] !== 'in') return;
     const m = e.data;
     if (m.type === 'pickEnd') { endPick(); return; }
     const rec = recs.get(m.rid);

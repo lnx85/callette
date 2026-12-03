@@ -23,7 +23,7 @@ for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch(`http
 const ws = new WebSocket(ver.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; });
 let id = 0; const wait = new Map();
 ws.onmessage = (e) => { const m = JSON.parse(e.data); if (wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); } };
-const call = (method, params = {}, sessionId) => new Promise((res, rej) => { const i = ++id; wait.set(i, (m) => (m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result))); ws.send(JSON.stringify({ id: i, method, params, sessionId })); });
+const call = (method, params = {}, sessionId = undefined) => new Promise((res, rej) => { const i = ++id; wait.set(i, (m) => (m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result))); ws.send(JSON.stringify({ id: i, method, params, sessionId })); });
 
 async function shoot(url, width, height, out, transparent = false) {
   const { targetId } = await call('Target.createTarget', { url: 'about:blank' });

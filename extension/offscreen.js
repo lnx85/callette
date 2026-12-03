@@ -16,7 +16,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg?.target !== 'offscreen') return;   // messages for the worker
   switch (msg.type) {
     case 'cancel': cancelJob(msg.jobId); break;
-    case 'cleanup': cleanupJob(msg.jobId); break;
+    case 'cleanup': cleanupJob(msg.jobId).catch((e) => console.error('[callette]', e)); break;
     case 'ping': setStrings(msg.strings); break;
   }
   reply({ ok: true });

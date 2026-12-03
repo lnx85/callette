@@ -3,7 +3,7 @@
 // SVG helpers for the store images: audio cassettes and video-call tiles.
 
 function shade(hex, f) {
-  const n = parseInt(hex.slice(1), 16);
+  const n = Number.parseInt(hex.slice(1), 16);
   const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f))));
   return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }

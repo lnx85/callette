@@ -3,7 +3,7 @@
 Testi pronti da incollare per **Chrome Web Store** (vale anche per **Edge Add-ons**) e **addons.mozilla.org** (AMO).
 Prima la versione inglese (lingua predefinita), poi quella italiana da aggiungere come traduzione.
 
-Pacchetti da caricare (`./build.py`, oppure dalla release GitHub; il link Ko-fi è incluso):
+Pacchetti da caricare (`./build.py`, oppure dalla release GitHub; il link Buy Me a Coffee è incluso):
 
 | Store | File |
 |---|---|
@@ -17,11 +17,11 @@ su GitHub permette di registrare anche i video di YouTube.
 `_locales/`. In entrambi gli store scegliere **inglese come lingua predefinita** e aggiungere l'italiano, ognuno con
 la sua descrizione e i suoi screenshot (`images/en/`, `images/it/`).
 
-**Donazioni (Ko-fi)**: consentite da entrambi gli store se spontanee e non legate a funzioni.
-- AMO ha un campo apposito, *Contributions URL*, che accetta Ko-fi: compare come pulsante "Support this developer".
+**Donazioni (Buy Me a Coffee)**: consentite da entrambi gli store se spontanee e non legate a funzioni.
+- AMO ha un campo apposito, *Contributions URL*, che accetta Buy Me a Coffee: compare come pulsante "Support this developer".
 - Chrome Web Store non ha un campo: il link va in fondo alla descrizione (riga già predisposta sotto) e
   nell'estensione (link "Sostieni Callette" nelle impostazioni, attivo se la build ha `DONATE_URL`).
-- Pagina Ko-fi: https://ko-fi.com/lnx85 (già inserita nei testi).
+- Pagina Buy Me a Coffee: https://buymeacoffee.com/lnx85 (già inserita nei testi).
 
 ---
 
@@ -61,7 +61,7 @@ What Callette doesn't do
 Only record content you have the right to record, and ask the people in a call for their consent where the law
 requires it.
 
-Callette is free and open source (GPL-3.0). If you find it useful, you can buy me a coffee: https://ko-fi.com/lnx85
+Callette is free and open source (GPL-3.0). If you find it useful, you can buy me a coffee: https://buymeacoffee.com/lnx85
 ```
 
 ---
@@ -103,7 +103,7 @@ Cosa Callette non fa
 Registra solo contenuti che hai il diritto di registrare e chiedi il consenso dei partecipanti a una chiamata dove la
 legge lo richiede.
 
-Callette è gratuito e open source (GPL-3.0). Se ti è utile, puoi offrirmi un caffè: https://ko-fi.com/lnx85
+Callette è gratuito e open source (GPL-3.0). Se ti è utile, puoi offrirmi un caffè: https://buymeacoffee.com/lnx85
 ```
 
 ---
@@ -145,7 +145,7 @@ raccolta dati, permessi limitati alla funzione, l'estensione non agisce sulla pa
 ## AMO — campi del Developer Hub
 
 **Categorie**: Photos, Music & Videos · Social & Communication
-**Contributions URL**: `https://ko-fi.com/lnx85` (Ko-fi è tra i servizi accettati)
+**Contributions URL**: `https://buymeacoffee.com/lnx85` (Buy Me a Coffee è tra i servizi accettati)
 **Licenza**: GNU General Public License v3.0 (GPL-3.0-or-later, con termini aggiuntivi in `ADDITIONAL-TERMS.md`:
 su AMO scegliere "GNU General Public License v3.0"). Codice sorgente: https://github.com/lnx85/callette
 **Informativa privacy**: il testo di `docs/PRIVACY.md`.
@@ -200,6 +200,6 @@ Le icone dell'estensione si rigenerano da `extension/icons/icon.svg` con `node d
 - [ ] Account sviluppatore: Chrome Web Store (5 $ una tantum), AMO (gratis), Edge (gratis).
 - [ ] Repository pubblico https://github.com/lnx85/callette (informativa privacy raggiungibile dal link sopra).
 - [x] Licenza del progetto: GPL-3.0-or-later + termini aggiuntivi (con l'attribuzione a Fluxy).
-- [ ] Account Ko-fi https://ko-fi.com/lnx85 attivo (link nel popup, nelle schede e nel pulsante Sponsor di GitHub).
+- [ ] Account Buy Me a Coffee https://buymeacoffee.com/lnx85 attivo (link nel popup, nelle schede e nel pulsante Sponsor di GitHub).
 - [ ] GitHub → Settings → Social preview: caricare `images/en/social-preview-1280x640.png`.
 - [ ] Caricare `callette-<ver>-chrome-store.zip` / `callette-<ver>-firefox-store.xpi`, testi, immagini, giustificazioni.
